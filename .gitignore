@@ -7,3 +7,7 @@
 *_override.tf
 kubeconfig*
 .DS_Store
+*.tfvars.json
+terraform/local/.local/
+k8s/local/secret.yaml
+/api/

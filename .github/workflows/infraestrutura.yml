@@ -6,7 +6,13 @@ on:
     branches: [homolog, main]
     paths:
       - terraform/**
-      - scripts/**
+      - '!terraform/local/**'
+      - scripts/discover-aws-infra.sh
+      - scripts/prepare-aws-state.sh
+      - scripts/provision.sh
+      - scripts/apply-namespaces.sh
+      - scripts/terraform-safe-apply.sh
+      - scripts/with-eks-access.sh
       - .github/workflows/infraestrutura.yml
   workflow_dispatch:
 

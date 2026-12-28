@@ -24,6 +24,32 @@ jobs:
           for script in scripts/*.sh; do bash -n "$script"; done
           bash scripts/test-prepare-aws-state.sh
           bash scripts/test-provision.sh
+          bash scripts/test-acesso-aws.sh
+          bash scripts/test-deploy-eks.sh
+
+  manifestos:
+    name: Manifestos e ambiente local
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: azure/setup-kubectl@v4
+        with:
+          version: v1.35.0
+      - name: Testar ambiente local e overlays
+        run: |
+          pwsh -NoProfile -File scripts/test-provisionar-infra.ps1
+          pwsh -NoProfile -File scripts/test-k8s-overlays.ps1
+      - name: Validar manifestos
+        run: |
+          mkdir renderizados
+          for overlay in local local/migrations aws/homologacao aws/producao aws/migrations; do
+            kubectl kustomize "k8s/$overlay" > "renderizados/${overlay//\//-}.yaml"
+          done
+          sed 's/ETAPA/criar-banco/g' k8s/aws/banco/job.yaml > renderizados/aws-banco.yaml
+          docker run --rm -v "$PWD/renderizados:/r:ro" ghcr.io/yannh/kubeconform:v0.7.0 -strict -summary /r
 
   terraform:
     name: Terraform (${{ matrix.modulo }})
@@ -32,7 +58,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        modulo: [state, cluster, namespaces]
+        modulo: [state, cluster, namespaces, local/cluster, local/platform]
     defaults:
       run:
         working-directory: terraform/${{ matrix.modulo }}
