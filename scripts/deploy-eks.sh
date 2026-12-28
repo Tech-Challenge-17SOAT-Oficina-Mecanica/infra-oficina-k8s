@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
 # Publica um commit em homologacao ou producao: configuracao, banco, migrations e API.
-# Roda na raiz deste repositorio; API_DIR aponta para o checkout de pos-fiap-oficina-mecanica,
-# de onde vem o commit publicado e os dados de exemplo.
+# Roda na raiz deste repositorio. API_DIR e DB_DIR apontam para os checkouts de
+# pos-fiap-oficina-mecanica (commit publicado) e infra-oficina-db (migrations e dados iniciais).
 # Se a versao nova nao ficar saudavel, volta para a anterior. As migrations nao sao desfeitas.
 set -euo pipefail
 
 : "${AMBIENTE:?Informe homologacao ou producao}"
 : "${API_DIR:?Informe a pasta com o checkout da API}"
+: "${DB_DIR:?Informe a pasta com o checkout de infra-oficina-db}"
 : "${SOURCE_SHA:?Published commit is required}"
 : "${AWS_REGION:?AWS region is required}"
 : "${ECR_REPOSITORY:?ECR repository is required}"
@@ -14,9 +15,9 @@ set -euo pipefail
 : "${CLUSTER_NAME:?EKS cluster is required}"
 
 case "$AMBIENTE" in
-  homologacao) branch=homolog; dados="$API_DIR/db/seeds/V900__dados_iniciais.sql" ;;
+  homologacao) branch=homolog; dados="$DB_DIR/db/seeds/V900__dados_iniciais.sql" ;;
   producao)
-    branch=main; dados=k8s/aws/banco/producao.sql
+    branch=main; dados="$DB_DIR/db/seeds/producao.sql"
     if [[ -z "${ADMIN_EMAIL:-}" || ${#ADMIN_SENHA} -lt 12 ]]; then
       echo 'Configure os Secrets ADMIN_EMAIL e ADMIN_SENHA, com 12 ou mais caracteres.' >&2
       exit 1
@@ -28,6 +29,8 @@ if [[ ! "${DB_PASSWORD:-}" =~ ^[A-Za-z0-9_-]{16,}$ || ${#JWT_SECRET} -lt 32 ]]; 
   exit 1
 fi
 namespace="oficina-$AMBIENTE"
+# A imagem do Flyway e identificada pelo commit do banco, publicado por docker-build-push.yml.
+db_sha=$(git -C "$DB_DIR" rev-parse HEAD)
 
 # Um commit mais novo tem o proprio deploy, a nao ser que mude so documentacao. Os caminhos
 # abaixo sao os mesmos do paths-ignore em docker-build-push.yml, no repositorio da API.
@@ -90,7 +93,7 @@ job_name="oficina-migrations$suffix"
 (
   cd k8s/aws/migrations
   kustomize edit set namespace "$namespace"
-  kustomize edit set image "oficina-migrations=$registry:$SOURCE_SHA-migrations"
+  kustomize edit set image "oficina-migrations=$registry:migrations-$db_sha"
   kustomize edit set namesuffix -- "$suffix"
 )
 

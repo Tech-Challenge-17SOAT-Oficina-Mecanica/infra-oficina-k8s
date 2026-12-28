@@ -14,7 +14,7 @@ k8s/
     comum/               API com imagem ECR, compartilhada pelos dois ambientes
     homologacao/         Namespace oficina-homologacao, interno, 1 a 2 pods
     producao/            Namespace oficina-producao, NLB publico, 2 a 5 pods
-    banco/               Job que cria o banco e inclui os dados iniciais
+    banco/               Job que cria o banco e inclui os dados iniciais (SQL em infra-oficina-db)
     migrations/          Job Flyway com TLS do RDS
     verificar-rds.yaml   Diagnostico opcional da conexao ao RDS
   tests/                 Carga k6 opcional, nao executada pelos overlays

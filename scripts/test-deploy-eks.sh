@@ -17,13 +17,17 @@ export API_DIR="$test_dir/api"
 origem="$test_dir/origem"
 commit() { git -C "$origem" -c user.name=teste -c user.email=teste@example.com commit -q -m "$1"; }
 git init -q -b main "$origem"
-mkdir -p "$origem/db/seeds" "$origem/docs"
-echo 'SELECT 1;' > "$origem/db/seeds/V900__dados_iniciais.sql"
+mkdir "$origem/docs"
+echo api > "$origem/go.mod"
 git -C "$origem" add . && commit inicial
 git -C "$origem" branch homolog
 git clone -q "$origem" "$API_DIR"
 SOURCE_SHA=$(git -C "$origem" rev-parse HEAD)
 export SOURCE_SHA
+export DB_DIR="$test_dir/banco"
+git init -q "$DB_DIR"
+git -C "$DB_DIR" -c user.name=teste -c user.email=teste@example.com commit -q --allow-empty -m banco
+db_sha=$(git -C "$DB_DIR" rev-parse HEAD)
 cat > "$test_dir/bin/aws" <<'EOF'
 #!/usr/bin/env bash
 if [[ "$1" == rds ]]; then echo db.example.us-east-1.rds.amazonaws.com
@@ -55,11 +59,11 @@ sem() { if grep -Fq -- "$1" "$LOG"; then echo "ERRO: chamada inesperada: $1" >&2
 linha() { grep -nF -- "$1" "$LOG" | head -1 | cut -d: -f1; }
 
 novo; publicar homologacao
-tem 'kubectl apply -k k8s/aws/homologacao'; tem '-n oficina-homologacao'; tem "dados.sql=$API_DIR/db/seeds/V900__dados_iniciais.sql"
+tem 'kubectl apply -k k8s/aws/homologacao'; tem '-n oficina-homologacao'; tem "dados.sql=$DB_DIR/db/seeds/V900__dados_iniciais.sql"; tem "oficina-migrations=example.dkr.ecr.us-east-1.amazonaws.com/oficina-mecanica:migrations-$db_sha"
 sem oficina-producao; sem 'rollout undo'; sem 'secret generic oficina-usuario-inicial'
 novo; publicar producao
-tem 'kubectl apply -k k8s/aws/producao'; tem 'dados.sql=k8s/aws/banco/producao.sql'; tem 'delete secret oficina-usuario-inicial'
-sem oficina-homologacao; sem 'db/seeds'
+tem 'kubectl apply -k k8s/aws/producao'; tem "dados.sql=$DB_DIR/db/seeds/producao.sql"; tem 'delete secret oficina-usuario-inicial'
+sem oficina-homologacao; sem V900
 echo 'PASS: cada ambiente usa o proprio namespace, banco e dados iniciais.'
 
 (( $(linha job/oficina-banco-criar-banco) < $(linha job/oficina-migrations) ))

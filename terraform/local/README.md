@@ -2,10 +2,11 @@
 
 Ambiente Kubernetes no seu computador, com Kind e PostgreSQL. Nao usa a AWS.
 
-Os comandos partem da raiz deste repositorio e esperam o da API na pasta ao lado:
+Os comandos partem da raiz deste repositorio e esperam os da API e do banco nas pastas ao lado:
 
 ```text
 infra-oficina-k8s/
+infra-oficina-db/
 pos-fiap-oficina-mecanica/
 ```
 
@@ -152,7 +153,7 @@ aplique apenas migrations novas. Automacao de historico/checksums cabe ao fluxo
 de integracao da aplicacao; nao e criada por este provisionamento.
 
 ```powershell
-kubectl --context kind-oficina -n oficina cp ../pos-fiap-oficina-mecanica/db postgres-0:/tmp/oficina-db
+kubectl --context kind-oficina -n oficina cp ../infra-oficina-db/db postgres-0:/tmp/oficina-db
 if ($LASTEXITCODE -ne 0) { throw 'Falha ao copiar SQL' }
 kubectl --context kind-oficina -n oficina exec postgres-0 -- sh -ec 'for f in /tmp/oficina-db/migrations/*.sql; do psql -v ON_ERROR_STOP=1 -U oficina -d oficina -f "$f"; done; psql -v ON_ERROR_STOP=1 -U oficina -d oficina -f /tmp/oficina-db/seeds/V900__dados_iniciais.sql'
 if ($LASTEXITCODE -ne 0) { throw 'Falha na inicializacao do schema' }
