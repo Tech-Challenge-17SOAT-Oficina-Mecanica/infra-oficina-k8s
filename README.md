@@ -1,9 +1,21 @@
 # infra-oficina-k8s
 
-Infraestrutura Kubernetes da oficina mecânica na AWS, com Terraform. Este repositório cria o **cluster**; a API que
-roda nele fica em [`pos-fiap-oficina-mecanica`](https://github.com/Tech-Challenge-17SOAT-Oficina-Mecanica/pos-fiap-oficina-mecanica).
+Tudo o que é Kubernetes na oficina mecânica: o cluster na AWS, os manifestos da API, o script de deploy e o ambiente
+local. O código da API fica em [`pos-fiap-oficina-mecanica`](https://github.com/Tech-Challenge-17SOAT-Oficina-Mecanica/pos-fiap-oficina-mecanica), que baixa este
+repositório na hora de publicar.
 
-## O que é criado
+## Estrutura
+
+| Pasta | Conteúdo |
+| --- | --- |
+| [`k8s/`](k8s/README.md) | Manifestos da API, das migrations e do banco local, por ambiente |
+| `terraform/state`, `cluster` e `namespaces` | Infraestrutura na AWS |
+| [`terraform/local`](terraform/local/README.md) | Ambiente no seu computador, com Kind |
+| `scripts/` | Provisionamento, deploy da API e testes |
+| [`docs/kubernetes.md`](docs/kubernetes.md) | Recursos, diagnóstico e teste de carga |
+| [`docs/aws.md`](docs/aws.md) | Papel de cada serviço da AWS, estados do Terraform e funções IAM |
+
+## O que é criado na AWS
 
 | Módulo | Recursos |
 | --- | --- |
@@ -46,6 +58,10 @@ temporariamente e não devem se sobrepor.
 | Merge na `homolog` | Mostra o plano do Terraform, sem alterar recursos |
 | Merge na `main` | Aplica o Terraform |
 
+Uma mudança só em `k8s/` ou no script de deploy não publica sozinha: ela vale a partir do próximo deploy da API. Para
+aplicá-la logo, use **Run workflow** em `03 · Docker Build and Deploy`, no repositório da API. O deploy de homologação
+usa a `homolog` daqui, e o de produção usa a `main`.
+
 O cluster é único para os dois ambientes, por isso só a `main` aplica mudanças. O workflow de infraestrutura espera a
 validação do mesmo commit e bloqueia planos que removem ou substituem recursos.
 
@@ -67,13 +83,16 @@ Depois de configurar, execute **2 · Infraestrutura Kubernetes → Run workflow*
 ## Ambiente antigo
 
 O cluster criado pelo repositório principal tem o mesmo nome e outro estado. A pipeline **não** o adota nem o apaga: ela
-para com uma mensagem. É preciso removê-lo antes, com o código e o estado de origem.
+para com uma mensagem. É preciso removê-lo antes, com o estado de origem e o código antigo, que
+continua no histórico: [`infra/aws`](https://github.com/Tech-Challenge-17SOAT-Oficina-Mecanica/pos-fiap-oficina-mecanica/tree/e43b501bdd0083ce8014554588ebeaf2ea626b53/infra/aws).
 
 ## Testes locais
 
 ```bash
 bash scripts/test-prepare-aws-state.sh
 bash scripts/test-provision.sh
+bash scripts/test-acesso-aws.sh
+bash scripts/test-deploy-eks.sh
 ```
 
 Usam AWS e Terraform simulados. Não comprovam permissões do Academy: isso só é verificado no primeiro `apply`.
