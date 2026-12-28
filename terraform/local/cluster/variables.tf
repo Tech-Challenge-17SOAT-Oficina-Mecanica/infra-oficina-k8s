@@ -1,7 +1,7 @@
 variable "data_path" { // valor fornecido em terraform.tfvars
   description = "Diretorio absoluto existente no host, compartilhado com Docker, para os dados do PostgreSQL."
   type        = string // tipo da variável
-  validation { // validação do valor da variável
+  validation {         // validação do valor da variável
     condition     = can(regex("^(/|[A-Za-z]:[/\\\\])", var.data_path))
     error_message = "Informe um caminho absoluto; no Windows use barras / (C:/...)."
   }
