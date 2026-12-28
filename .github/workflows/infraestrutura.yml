@@ -1,0 +1,63 @@
+name: 2 · 🏗️ Infraestrutura Kubernetes
+
+# homolog: mostra o plano. main: aplica. O cluster e unico para os dois ambientes.
+on:
+  push:
+    branches: [homolog, main]
+    paths:
+      - terraform/**
+      - scripts/**
+      - .github/workflows/infraestrutura.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: infra-oficina-k8s
+  cancel-in-progress: false
+
+jobs:
+  infraestrutura:
+    name: ${{ github.ref_name == 'main' && 'Aplicar' || 'Planejar' }}
+    # Sem DEPLOY_ENABLED=true, nada acessa a AWS. Outras branches nunca executam este job.
+    if: vars.DEPLOY_ENABLED == 'true' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/homolog')
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      EXPECTED_ACCOUNT_ID: ${{ vars.AWS_ACCOUNT_ID }}
+      ADMIN_CIDR: ${{ vars.ADMIN_CIDR }}
+      CLUSTER_NAME: ${{ vars.AWS_CLUSTER_NAME || 'oficina-academy' }}
+      ECR_REPOSITORY: ${{ vars.ECR_REPOSITORY || 'oficina-mecanica' }}
+      AWS_VPC_ID: ${{ vars.AWS_VPC_ID }}
+      AWS_EKS_CLUSTER_ROLE: ${{ vars.AWS_EKS_CLUSTER_ROLE }}
+      AWS_EKS_NODE_ROLE: ${{ vars.AWS_EKS_NODE_ROLE }}
+    steps:
+      - name: Conferir a conta configurada
+        run: '[[ "$EXPECTED_ACCOUNT_ID" =~ ^[0-9]{12}$ ]] || { echo "::error::Configure a Variable AWS_ACCOUNT_ID com 12 digitos."; exit 1; }'
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Aguardar a validação do mesmo commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/aguardar-ci.sh validacao.yml
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-session-token: ${{ secrets.AWS_SESSION_TOKEN }}
+          aws-region: us-east-1
+          mask-aws-account-id: true
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.16.6
+          terraform_wrapper: false
+      - uses: azure/setup-kubectl@v4
+        with:
+          version: v1.35.0
+      - name: Executar Terraform
+        env:
+          MODO: ${{ github.ref == 'refs/heads/main' && 'apply' || 'plan' }}
+        run: bash scripts/provision.sh "$MODO"
