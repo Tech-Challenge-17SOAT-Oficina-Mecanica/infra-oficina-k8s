@@ -1,0 +1,50 @@
+name: 1 · 🔎 Validação
+
+on:
+  pull_request:
+  push:
+    branches: [homolog, main]
+
+permissions:
+  contents: read
+
+jobs:
+  scripts:
+    name: Workflows e scripts
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Validar workflows
+        run: docker run --rm -v "$PWD:/repo:ro" -w /repo rhysd/actionlint:1.7.7 -shellcheck= -pyflakes=
+      - name: Validar scripts sem acessar a AWS
+        run: |
+          for script in scripts/*.sh; do bash -n "$script"; done
+          bash scripts/test-prepare-aws-state.sh
+          bash scripts/test-provision.sh
+
+  terraform:
+    name: Terraform (${{ matrix.modulo }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        modulo: [state, cluster, namespaces]
+    defaults:
+      run:
+        working-directory: terraform/${{ matrix.modulo }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.16.6
+          terraform_wrapper: false
+      - run: terraform fmt -check -diff -recursive
+      - run: terraform init -backend=false -input=false
+      - run: terraform validate
+      - run: terraform test
